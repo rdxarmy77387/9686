@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Animeflix</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap');
+        :root { --primary-red: #E50914; --dark-bg: #141414; --dark-card: #1f1f1f; --dark-text: #e5e5e5; --border-dark: #303030; --font-family: 'Roboto', sans-serif; --success: #28a745; --warning: #ffc107; --danger: #dc3545; }
+        body { font-family: var(--font-family); margin: 0; background-color: var(--dark-bg); color: var(--dark-text); -webkit-font-smoothing: antialiased; }
+        .hidden { display: none !important; }
+        .card { background-color: var(--dark-card); border: 1px solid var(--border-dark); border-radius: 8px; padding: 1.5rem; }
+        .form-btn { width: 100%; padding: 12px; background-color: var(--primary-red); color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 16px; font-weight: bold; transition: background-color 0.2s; }
+        .form-btn:hover:not(:disabled) { background-color: #f40612; }
+        .form-btn:disabled { background-color: #555; cursor: not-allowed; }
+        .input-group { margin-bottom: 1.2rem; }
+        .input-group label { display: block; margin-bottom: 5px; font-weight: 500; }
+        input, select, textarea { background-color: #333; color: var(--dark-text); border: 1px solid #444; padding: 12px; border-radius: 4px; width: 100%; box-sizing: border-box; }
+        textarea { resize: vertical; min-height: 120px; }
+
+        /* --- Login & Global --- */
+        #login-container { display: flex; justify-content: center; align-items: center; min-height: 100vh; animation: fadeIn 0.5s; }
+        #toast-notification { position: fixed; bottom: -100px; left: 50%; transform: translateX(-50%); padding: 12px 25px; border-radius: 25px; color: white; font-weight: 500; z-index: 10002; transition: bottom 0.5s ease; box-shadow: 0 4px 15px rgba(0,0,0,0.2); }
+        #toast-notification.show { bottom: 30px; }
+
+        /* --- Main App Layout --- */
+        #app-container { display: flex; height: 100vh; }
+        #sidebar { width: 260px; background-color: var(--dark-card); padding-top: 1rem; display: flex; flex-direction: column; border-right: 1px solid var(--border-dark); transition: transform 0.3s ease; }
+        .sidebar-header { text-align: center; padding: 0 1rem 1rem 1rem; font-size: 1.8rem; font-weight: bold; color: var(--primary-red); border-bottom: 1px solid var(--border-dark); }
+        .sidebar-nav { flex-grow: 1; overflow-y: auto; }
+        .sidebar-link { display: flex; align-items: center; gap: 12px; padding: 1rem 1.5rem; color: var(--dark-text); text-decoration: none; font-weight: 500; position: relative; }
+        .sidebar-link.active { color: var(--primary-red); background-color: rgba(229, 9, 20, 0.1); }
+        .update-dot { width: 8px; height: 8px; background-color: var(--danger); border-radius: 50%; position: absolute; right: 20px; }
+        #main-content { flex-grow: 1; padding: 2rem; overflow-y: auto; }
+        .page-container { animation: fadeIn 0.5s; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .page-title { font-size: 2rem; margin-bottom: 1.5rem; border-bottom: 2px solid var(--primary-red); padding-bottom: 0.5rem; }
+
+        /* --- Components --- */
+        .grid-container { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 1.5rem; }
+        .item-card { background-color: #2a2a2a; border-radius: 8px; overflow: hidden; position: relative; cursor: pointer; transition: transform 0.2s; }
+        .item-card:hover { transform: translateY(-5px); }
+        .item-card img { width: 100%; height: 250px; object-fit: cover; display: block; }
+        .item-card-body { padding: 1rem; }
+        .item-card-title { font-size: 1.1rem; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .categories-list { display: flex; gap: 10px; padding-bottom: 1rem; margin-bottom: 1rem; overflow-x: auto; scrollbar-width: none; }
+        .categories-list::-webkit-scrollbar { display: none; }
+        .category-item { padding: 8px 18px; border-radius: 20px; font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.2s; white-space: nowrap; background-color: var(--dark-card); border: 1px solid var(--border-dark); }
+        .category-item.active { background-color: var(--primary-red); color: white; border-color: var(--primary-red); }
+        
+        /* --- Modal --- */
+        #modal-container { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.7); z-index: 10000; display: flex; justify-content: center; align-items: center; opacity: 0; visibility: hidden; transition: opacity 0.3s, visibility 0.3s; }
+        #modal-container.show { opacity: 1; visibility: visible; }
+        .modal-content { background-color: var(--dark-card); padding: 2rem; border-radius: 8px; width: 90%; max-width: 500px; position: relative; max-height: 90vh; overflow-y: auto; }
+        .modal-close { position: absolute; top: 15px; right: 15px; background: none; border: none; color: white; font-size: 1.5rem; cursor: pointer; }
+    </style>
+</head>
+<body>
+    
+    <div id="login-container">
+        <!-- Login forms are rendered here by initApp() -->
+    </div>
+
+    <div id="app-container" class="hidden">
+        <aside id="sidebar"></aside>
+        <main id="main-content"></main>
+    </div>
+    
+    <div id="modal-container"><div id="modal-content-slot" class="modal-content"></div></div>
+    <div id="toast-notification"></div>
+
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+
+            // --- FIREBASE CONFIG ---
+            const firebaseConfig = { apiKey: "AIzaSyCN-utAdKyZjhnMvH6iCa0XuIjKlSIu3Hw", authDomain: "studio-7494069439-edeb0.firebaseapp.com", projectId: "studio-7494069439-edeb0", storageBucket: "studio-7494069439-edeb0.firebasestorage.app", messagingSenderId: "282043605191", appId: "1:282043605191:web:d50a6c83e8f6eab5b9dee2" };
+            firebase.initializeApp(firebaseConfig);
+            const auth = firebase.auth();
+            const db = firebase.firestore();
+            const FieldValue = firebase.firestore.FieldValue;
+
+            // --- GLOBAL STATE & UI ELEMENTS ---
+            let currentUser = null, userData = {}, currentLanguage = 'en';
+            let allContentData = [], allCategories = [];
+            let unsubscribeUser, unsubscribeUpdate;
+
+            const loginContainer = document.getElementById('login-container');
+            const appContainer = document.getElementById('app-container');
+            const sidebar = document.getElementById('sidebar');
+            const mainContent = document.getElementById('main-content');
+            const toast = document.getElementById('toast-notification');
+            const modalContainer = document.getElementById('modal-container');
+            const modalSlot = document.getElementById('modal-content-slot');
+
+            // --- LOCALIZATION & HELPERS ---
+            const translations = {
+                en: { home: "Home", myProfile: "My Profile", myWallet: "My Wallet", redeemCoupon: "Redeem Coupon", transactionHistory: "Transaction History", submitContent: "Submit Content", myContentList: "My Content List", creatorHub: "Creator Hub", appUpdate: "App Update", settings: "Settings", policies: "Policies", logout: "Logout" },
+                hi: { home: "होम", myProfile: "मेरी प्रोफाइल", myWallet: "मेरा बटुआ", redeemCoupon: "कूपन भुनाएं", transactionHistory: "लेन-देन का इतिहास", submitContent: "कंटेंट सबमिट करें", myContentList: "मेरी कंटेंट सूची", creatorHub: "क्रिएटर हब", appUpdate: "ऐप अपडेट", settings: "सेटिंग्स", policies: "नीतियां", logout: "लॉग आउट" }
+            };
+            const t = (key) => translations[currentLanguage][key] || key;
+            const showToast = (message, type = 'success') => { toast.textContent = message; toast.style.backgroundColor = type === 'success' ? 'var(--success)' : (type === 'error' ? 'var(--danger)' : 'var(--warning)'); toast.classList.add('show'); setTimeout(() => toast.classList.remove('show'), 3000); };
+            const showModal = (htmlContent) => { modalSlot.innerHTML = `<button class="modal-close" onclick="closeModal()">&times;</button>` + htmlContent; modalContainer.classList.add('show'); };
+            window.closeModal = () => modalContainer.classList.remove('show');
+
+            // --- NAVIGATION & SIDEBAR ---
+            const sidebarLinksConfig = [ { id: 'userHome', name: 'home' }, { id: 'myProfile', name: 'myProfile' }, { id: 'myWallet', name: 'myWallet' }, { id: 'redeemCoupon', name: 'redeemCoupon' }, { id: 'transactionHistory', name: 'transactionHistory' }, { id: 'submitContent', name: 'submitContent' }, { id: 'myContentList', name: 'myContentList' }, { id: 'creatorHub', name: 'creatorHub' }, { id: 'appUpdate', name: 'appUpdate' }, { id: 'settings', name: 'settings' }, { id: 'policies', name: 'policies' } ];
+            const renderSidebar = (hasUpdate = false) => {
+                let sidebarHTML = `<div class="sidebar-header">Animeflix</div><nav class="sidebar-nav">`;
+                sidebarLinksConfig.forEach(item => {
+                    sidebarHTML += `<a href="#" class="sidebar-link" data-page="${item.id}">${t(item.name)}`;
+                    if (item.id === 'appUpdate' && hasUpdate) sidebarHTML += `<span class="update-dot"></span>`;
+                    sidebarHTML += `</a>`;
+                });
+                sidebarHTML += `</nav><div style="padding: 1rem;"><button id="logout-btn" class="form-btn">${t('logout')}</button></div>`;
+                sidebar.innerHTML = sidebarHTML;
+                document.querySelectorAll('.sidebar-link').forEach(link => link.addEventListener('click', (e) => { e.preventDefault(); navigate(e.currentTarget.dataset.page); }));
+                document.getElementById('logout-btn').addEventListener('click', async () => await auth.signOut());
+            };
+            const navigate = (pageId) => {
+                document.querySelectorAll('.sidebar-link').forEach(link => link.classList.toggle('active', link.dataset.page === pageId));
+                const renderFunction = window[`render_${pageId}`];
+                if (typeof renderFunction === 'function') { renderFunction(); } else { console.error(`Render function for page ${pageId} not found.`); mainContent.innerHTML = `<h1 class="page-title">Error</h1>`; }
+            };
+            
+            // --- PAGE RENDER FUNCTIONS ---
+            
+            window.render_userHome = async () => {
+                mainContent.innerHTML = `<div class="page-container" id="userHome"><div class="input-group"><input type="search" id="search-bar" placeholder="Search movies, manga..."></div><div class="categories-list" id="categories-container"></div><div class="grid-container" id="content-grid"><p>Loading content...</p></div></div>`;
+                try {
+                    const categoriesSnapshot = await db.collection('categories').orderBy('name').get();
+                    allCategories = categoriesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                    const categoriesContainer = document.getElementById('categories-container');
+                    let categoriesHTML = `<div class="category-item active" data-category="all">All</div><div class="category-item" data-category="trending">🔥 Trending</div>`;
+                    allCategories.forEach(cat => { categoriesHTML += `<div class="category-item" data-category="${cat.name}">${cat.name}</div>`; });
+                    categoriesContainer.innerHTML = categoriesHTML;
+                    
+                    const contentSnapshot = await db.collection('content').where('status', '==', 'approved').get();
+                    allContentData = contentSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                    renderContentGrid(allContentData);
+
+                    document.querySelectorAll('.category-item').forEach(item => item.addEventListener('click', () => {
+                        document.querySelector('.category-item.active').classList.remove('active'); item.classList.add('active');
+                        const category = item.dataset.category;
+                        let filtered = category === 'all' ? allContentData : (category === 'trending' ? [...allContentData].sort((a, b) => (b.views || 0) - (a.views || 0)) : allContentData.filter(c => c.category === category));
+                        renderContentGrid(filtered);
+                    }));
+                    document.getElementById('search-bar').addEventListener('input', (e) => renderContentGrid(allContentData.filter(c => c.name.toLowerCase().includes(e.target.value.toLowerCase()))));
+                } catch (error) { console.error("Error loading home page:", error); showToast('Failed to load content', 'error'); document.getElementById('content-grid').innerHTML = `<p style="color:var(--danger);">Could not load content. Please try again later.</p>`;}
+            };
+            const renderContentGrid = (contentArray) => {
+                const grid = document.getElementById('content-grid');
+                if (!grid) return;
+                grid.innerHTML = !contentArray.length ? `<p>No content found.</p>` : contentArray.map(c => `<div class="item-card" onclick="showContentModal('${c.id}')"><img src="${c.posterURL}" alt="${c.name}"><div class="item-card-body"><h3 class="item-card-title">${c.name}</h3></div></div>`).join('');
+            };
+            window.showContentModal = (contentId) => {
+                const content = allContentData.find(c => c.id === contentId);
+                if (!content) return;
+                showModal(`<img src="${content.posterURL}" style="width:100%; height:200px; object-fit:cover; border-radius:4px;"><h2>${content.name}</h2><p>Category: ${content.category}</p><p>Views: ${content.views || 0}</p>${content.price > 0 ? `<p>Price: ${content.price} 🪙</p>` : ''}<button class="form-btn" onclick="handleContentAction('${content.id}')">${content.price > 0 ? 'Buy and Watch' : 'Watch Now'}</button>`);
+            };
+            window.handleContentAction = async (contentId) => {
+                try {
+                    const content = allContentData.find(c => c.id === contentId);
+                    const userRef = db.collection('users').doc(currentUser.uid);
+                    const alreadyViewed = userData.viewedContent && userData.viewedContent.includes(contentId);
+                    if (!alreadyViewed) {
+                        const contentRef = db.collection('content').doc(contentId);
+                        await db.runTransaction(async (t) => { t.update(userRef, { viewedContent: FieldValue.arrayUnion(contentId) }); t.update(contentRef, { views: FieldValue.increment(1) }); });
+                        showToast('Your view has been counted!', 'success');
+                        content.views = (content.views || 0) + 1;
+                        if (!userData.viewedContent) userData.viewedContent = [];
+                        userData.viewedContent.push(contentId);
+                    }
+                    window.open(content.watchURL, '_blank');
+                    closeModal();
+                } catch (error) { console.error("Error viewing content:", error); showToast('An error occurred', 'error'); }
+            };
+
+            // All other render functions...
+            const placeholderRender = (pageId, titleKey) => { mainContent.innerHTML = `<div class="page-container" id="${pageId}"><h1 class="page-title">${t(titleKey)}</h1><div class="card"><p>This page is under construction.</p></div></div>`; };
+            window.render_myProfile = () => placeholderRender('myProfile', 'myProfile');
+            window.render_myWallet = () => placeholderRender('myWallet', 'myWallet');
+            window.render_redeemCoupon = () => placeholderRender('redeemCoupon', 'redeemCoupon');
+            window.render_transactionHistory = () => placeholderRender('transactionHistory', 'transactionHistory');
+            window.render_submitContent = () => placeholderRender('submitContent', 'submitContent');
+            window.render_myContentList = () => placeholderRender('myContentList', 'myContentList');
+            window.render_creatorHub = () => placeholderRender('creatorHub', 'creatorHub');
+            window.render_appUpdate = () => placeholderRender('appUpdate', 'appUpdate');
+            window.render_settings = () => placeholderRender('settings', 'settings');
+            window.render_policies = () => placeholderRender('policies', 'policies');
+
+            // --- AUTHENTICATION & INITIALIZATION ---
+            const renderLoginUI = () => {
+                loginContainer.innerHTML = `<div class="card" style="width: 100%; max-width: 400px;"><h2 style="text-align: center; color: var(--primary-red);">Animeflix</h2><div id="login-form"><h3>Login</h3><div class="input-group"><label>Email</label><input type="email" id="login-email"></div><div class="input-group"><label>Password</label><input type="password" id="login-password"></div><button id="login-btn" class="form-btn">Login</button><p style="text-align: center; margin-top: 1rem;">No account? <a href="#" id="go-to-signup" style="color: var(--primary-red);">Sign Up</a></p></div><div id="signup-form" class="hidden"><h3>Sign Up</h3><div class="input-group"><label>Email</label><input type="email" id="signup-email"></div><div class="input-group"><label>Password</label><input type="password" id="signup-password"></div><button id="signup-btn" class="form-btn">Sign Up</button><p style="text-align: center; margin-top: 1rem;">Already have an account? <a href="#" id="go-to-login" style="color: var(--primary-red);">Login</a></p></div></div>`;
+                const loginForm = document.getElementById('login-form'), signupForm = document.getElementById('signup-form');
+                document.getElementById('go-to-signup').addEventListener('click', (e) => { e.preventDefault(); loginForm.classList.add('hidden'); signupForm.classList.remove('hidden'); });
+                document.getElementById('go-to-login').addEventListener('click', (e) => { e.preventDefault(); signupForm.classList.add('hidden'); loginForm.classList.remove('hidden'); });
+                document.getElementById('login-btn').addEventListener('click', async () => { try { await auth.signInWithEmailAndPassword(document.getElementById('login-email').value, document.getElementById('login-password').value); } catch (e) { showToast(e.message, 'error'); } });
+                document.getElementById('signup-btn').addEventListener('click', async () => { try { await auth.createUserWithEmailAndPassword(document.getElementById('signup-email').value, document.getElementById('signup-password').value); } catch (e) { showToast(e.message, 'error'); } });
+            };
+
+            auth.onAuthStateChanged(async (user) => {
+                if (unsubscribeUser) unsubscribeUser();
+                if (unsubscribeUpdate) unsubscribeUpdate();
+
+                if (user) {
+                    try {
+                        currentUser = user;
+                        const userDocRef = db.collection('users').doc(user.uid);
+                        let userDoc = await userDocRef.get();
+                        
+                        // If user is new, create their document in Firestore
+                        if (!userDoc.exists) {
+                            await userDocRef.set({ email: user.email, role: 'user', coins: 0, createdAt: FieldValue.serverTimestamp(), viewedContent: [], redeemedViews: 0 });
+                            userDoc = await userDocRef.get(); // Re-fetch the newly created doc
+                        }
+                        
+                        userData = userDoc.data();
+                        
+                        // Set up real-time listener for user data
+                        unsubscribeUser = userDocRef.onSnapshot(doc => { userData = doc.data(); });
+                        
+                        // Set up listener for app updates
+                        unsubscribeUpdate = db.collection('app_settings').doc('update').onSnapshot(doc => {
+                            const hasUpdate = doc.exists && doc.data().lastUpdated > (userData.lastCheckedUpdate || 0);
+                            renderSidebar(hasUpdate);
+                        });
+
+                        // Show the main application UI
+                        appContainer.classList.remove('hidden');
+                        loginContainer.classList.add('hidden');
+                        renderSidebar(); // Initial render
+                        navigate('userHome'); // Navigate to the home page
+
+                    } catch (error) {
+                        console.error("Error during user setup:", error);
+                        showToast("Failed to initialize your session.", "error");
+                        await auth.signOut(); // Log out on failure to prevent being stuck
+                    }
+                } else {
+                    // User is logged out
+                    currentUser = null;
+                    userData = {};
+                    appContainer.classList.add('hidden');
+                    loginContainer.classList.remove('hidden');
+                    renderLoginUI();
+                }
+            });
+
+            // Initial call to set up the view
+            renderLoginUI();
+        });
+    </script>
+</body>
+</html>
